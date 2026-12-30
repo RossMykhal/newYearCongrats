@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<title>Для тебе ✨</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #060a1c; }
+  body {
+    font-family: ui-rounded, -apple-system, system-ui, sans-serif;
+    color: #fff; text-align: center;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  /* Фото і феєрверки на весь екран */
+  #bg, canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100lvh; }
+  #bg {
+    background: url("IMG_5785.heic") center / cover no-repeat, #060a1c;
+    filter: brightness(.55);   /* затемнення: менше число = темніше */
+  }
+  main {
+    position: fixed; inset: 0; z-index: 1;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+    text-shadow: 0 2px 20px rgba(0,0,0,.7);
+  }
+  #timer { font-size: 68px; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffd98a; }
+  #hint { font-size: 19px; margin-top: 8px; opacity: .9; }
+  #greeting { display: none; animation: pop 1.4s cubic-bezier(.2,1.4,.4,1) both; }
+  #year { font-size: 128px; font-weight: 800; line-height: 1; color: #ffd98a; }
+  h1 { font-size: 40px; line-height: 1.15; margin: 8px 0 16px; }
+  #wish { font-size: 19px; line-height: 1.5; }
+  /* Стан після півночі */
+  .party #countdown { display: none; }
+  .party #greeting { display: block; }
+  @keyframes pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="sky"></canvas>
+
+<main>
+  <div id="countdown">
+    <div id="timer">--:--:--</div>
+    <p id="hint">Зараз щось буде :)</p>
+  </div>
+  <div id="greeting">
+    <div id="year">2027</div>
+    <h1>З Новим роком,<br>кохана!</h1>
+    <p id="wish">Нехай цей рік буде теплим і щасливим.<br>Я дуже радий, що ти в мене є ❤️</p>
+  </div>
+</main>
+
+<script>
+// Додай ?test в кінці адреси, щоб "північ" настала через 5 секунд
+const TEST = location.search.includes("test");
+// Місяці рахуються з 0, тому 0 = січень. Час береться з телефона
+const MIDNIGHT = TEST ? Date.now() + 5000 : new Date(2027, 0, 1).getTime();
+
+const canvas = document.getElementById("sky");
+const ctx = canvas.getContext("2d");
+const COLORS = ["#ff375f", "#ff9f0a", "#ffd60a", "#30d158", "#64d2ff", "#bf5af2"];
+let particles = [], party = false, lastLaunch = 0, lastFrame = 0;
+
+// Чіткий малюнок на Retina-екрані
+function resize() {
+  const d = Math.min(devicePixelRatio, 2);
+  canvas.width = canvas.clientWidth * d;
+  canvas.height = canvas.clientHeight * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+
+// Один вибух: два кільця крапок, як на Apple Watch
+function explode(x, y) {
+  const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+  for (const [count, speed] of [[48, 4.5], [24, 2.4]]) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const v = speed * (0.9 + Math.random() * 0.2);
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color });
+    }
+  }
+}
+
+function randomBurst() {
+  explode(40 + Math.random() * (canvas.clientWidth - 80),
+          90 + Math.random() * canvas.clientHeight * 0.55);
+}
+
+// Малює кожен кадр
+function animate(now) {
+  // k вирівнює швидкість на 60 і 120 Гц
+  const k = Math.min((now - lastFrame) / 16.7, 3);
+  lastFrame = now;
+  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+
+  if (party && now - lastLaunch > 550) { randomBurst(); lastLaunch = now; }
+
+  ctx.globalCompositeOperation = "lighter"; // кольори "світяться"
+  for (const p of particles) {
+    p.vx *= 0.97 ** k;
+    p.vy = p.vy * 0.97 ** k + 0.045 * k;    // гравітація
+    p.x += p.vx * k;
+    p.y += p.vy * k;
+    p.life -= 0.012 * k;
+    ctx.globalAlpha = Math.max(p.life, 0);
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();                        // крапка з коротким хвостом
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x - p.vx * 2.5, p.y - p.vy * 2.5);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  particles = particles.filter(p => p.life > 0);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+// Відлік і перемикання на привітання
+function tick() {
+  const left = Math.max(0, Math.ceil((MIDNIGHT - Date.now()) / 1000));
+  if (left === 0 && !party) {
+    party = true;
+    document.body.classList.add("party");
+    for (let i = 0; i < 4; i++) setTimeout(randomBurst, i * 150); // залп
+  }
+  const h = Math.floor(left / 3600);
+  const m = Math.floor(left / 60) % 60;
+  const s = left % 60;
+  document.getElementById("timer").textContent =
+    [h, m, s].map(n => String(n).padStart(2, "0")).join(":");
+}
+setInterval(tick, 250);
+tick();
+
+// Дотик = ще один феєрверк (після півночі)
+addEventListener("pointerdown", e => { if (party) explode(e.clientX, e.clientY); });
+
+// Не даємо екрану гаснути, поки сайт відкритий
+async function keepAwake() {
+  try { await navigator.wakeLock.request("screen"); } catch {}
+}
+keepAwake();
+addEventListener("pointerdown", keepAwake);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) keepAwake(); });
+</script>
+</body>
+</html>
